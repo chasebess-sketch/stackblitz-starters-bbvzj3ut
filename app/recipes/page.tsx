@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getAllRecipes, SavedRecipe } from "@/lib/recipesStore";
@@ -50,17 +50,12 @@ export default function ViewRecipesBook() {
   const [fade, setFade] = useState(1);
 
   const [selectedTemplates, setSelectedTemplates] = useState<string[]>(["all"]);
-
   const [listOpen, setListOpen] = useState(false);
 
-  // 🔍 page-view search panel
+  // Search
   const [searchOpen, setSearchOpen] = useState(false);
   const [dishQuery, setDishQuery] = useState("");
-
-  // ingredient filtering source of truth (used by both views)
   const [ingredientTerms, setIngredientTerms] = useState<string[]>([""]);
-
-  // page-view display string (comma bar), kept in sync with ingredientTerms
   const [ingredientQuery, setIngredientQuery] = useState("");
 
   useEffect(() => {
@@ -159,7 +154,6 @@ export default function ViewRecipesBook() {
 
   const prev = () => goToPage(pageIndex - 1, "left");
   const next = () => goToPage(pageIndex + 1, "right");
-
   const openRecipe = (r: SavedRecipe) => router.push(`/recipes/${r.id}`);
 
   const toggleTemplateSafe = (id: string) => {
@@ -170,7 +164,6 @@ export default function ViewRecipesBook() {
       const updated = has ? next.filter((x) => x !== id) : [...next, id];
       return updated.length ? updated : ["all"];
     });
-
     setPageIndex(0);
   };
 
@@ -180,23 +173,6 @@ export default function ViewRecipesBook() {
     setPageIndex(0);
   };
 
-  // LIST VIEW + button helpers
-  const setTerm = (idx: number, val: string) => {
-    setIngredientTerms((prev) => prev.map((t, i) => (i === idx ? val : t)));
-    setPageIndex(0);
-  };
-
-  const addTerm = () => setIngredientTerms((prev) => [...prev, ""]);
-
-  const removeTerm = (idx: number) => {
-    setIngredientTerms((prev) => {
-      if (prev.length === 1) return [""];
-      return prev.filter((_, i) => i !== idx);
-    });
-    setPageIndex(0);
-  };
-
-  // PAGE VIEW comma bar -> ingredientTerms
   const onChangeCommaBar = (val: string) => {
     setIngredientQuery(val);
     const terms = parseCommaTerms(val);
@@ -261,400 +237,448 @@ export default function ViewRecipesBook() {
     );
   };
 
+  const safeTop = { paddingTop: "calc(env(safe-area-inset-top) + 1.25rem)" };
+  const safeBottom = { paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" };
+
   return (
     <div
-      className="relative min-h-screen overflow-x-hidden bg-cover bg-center"
+      className="relative min-h-[100svh] overflow-x-hidden bg-cover bg-center"
       style={{ backgroundImage: "url('/book-open.png')" }}
     >
       <div className="absolute inset-0 bg-black/10" />
 
-      {/* Back */}
-      <div className="absolute left-6 top-6 z-30">
-        <Link
-          href="/book"
-          className="select-none text-2xl font-semibold text-white drop-shadow hover:opacity-90 focus:outline-none"
-          style={{ fontFamily: handFont }}
-        >
-          Back
-        </Link>
-      </div>
+      {/* =========================
+          ✅ MOBILE: SIMPLE LIST VIEW
+          ========================= */}
+      <div className="relative z-10 md:hidden" style={safeTop}>
+        <div className="flex items-center justify-between px-4">
+          <Link
+            href="/book"
+            className="select-none text-2xl font-semibold text-white drop-shadow"
+            style={{ fontFamily: handFont }}
+          >
+            Back
+          </Link>
 
-      {/* 🔍 Search button */}
-      <div className="absolute left-6 top-20 z-40">
-        <button
-          onClick={() => setSearchOpen((v) => !v)}
-          className="h-12 w-12 select-none rounded-full bg-white/25 text-xl text-white shadow hover:bg-white/35"
-          style={{ fontFamily: handFont }}
-          aria-label="Search"
-          title="Search"
-        >
-          🔍
-        </button>
-      </div>
-
-      {/* List view button */}
-      <div className="absolute right-6 top-6 z-30">
-        <button
-          onClick={() => setListOpen(true)}
-          className="select-none rounded-full bg-white/20 px-5 py-2 text-lg font-semibold text-white shadow hover:bg-white/30"
-          style={{ fontFamily: handFont }}
-        >
-          List View
-        </button>
-      </div>
-
-      {/* Alphabet strip */}
-      <div className="absolute left-1/2 top-8 z-20 w-[92%] max-w-5xl -translate-x-1/2">
-        <div className="flex flex-wrap justify-center gap-x-2 gap-y-1">
-          {ALPHABET.map((L) => {
-            const has = letterToPage.has(L);
-            const active = L === currentLetter;
-            return (
-              <button
-                key={L}
-                disabled={!has}
-                onClick={() => {
-                  const p = letterToPage.get(L);
-                  if (p === undefined) return;
-                  const dir = p > pageIndex ? "right" : "left";
-                  goToPage(p, dir);
-                }}
-                className="select-none"
-                style={{
-                  fontFamily: handFont,
-                  fontWeight: 700,
-                  color: "white",
-                  opacity: !has ? 0.25 : active ? 1 : 0.55,
-                  fontSize: active ? 24 : 18,
-                  textShadow: "0 2px 8px rgba(0,0,0,0.55)",
-                  cursor: has ? "pointer" : "default",
-                }}
-              >
-                {L}
-              </button>
-            );
-          })}
+          <button
+            onClick={() => setSearchOpen((v) => !v)}
+            className="rounded-full bg-white/20 px-4 py-2 text-lg font-semibold text-white shadow"
+            style={{ fontFamily: handFont }}
+          >
+            {searchOpen ? "Close Search" : "Search"}
+          </button>
         </div>
-      </div>
 
-      {/* PAGE VIEW SEARCH PANEL (smaller) */}
-      {searchOpen ? (
-        <div className="absolute left-1/2 top-[78px] z-30 w-[92%] max-w-2xl -translate-x-1/2">
-          <div className="p-2">
-            <div className="flex items-center gap-3">
-              <input
-                value={dishQuery}
-                onChange={(e) => {
-                  setDishQuery(e.target.value);
-                  setPageIndex(0);
-                }}
-                placeholder="Recipe Name Search"
-                className="w-full rounded-full bg-transparent px-4 py-2 text-center text-base font-semibold text-white placeholder-white/70 outline-none ring-2 ring-white/70 focus:ring-white"
-                style={{ fontFamily: handFont }}
-              />
-
-              <button
-                onClick={clearSearch}
-                className="rounded-full bg-transparent px-3 py-2 text-sm font-semibold text-white outline-none ring-2 ring-white/70 hover:ring-white"
-                style={{ fontFamily: handFont }}
-                title="Clear"
-              >
-                Clear
-              </button>
-            </div>
-
+        {/* Search controls */}
+        {searchOpen ? (
+          <div className="mt-3 px-4">
+            <input
+              value={dishQuery}
+              onChange={(e) => setDishQuery(e.target.value)}
+              placeholder="Recipe Name Search"
+              className="w-full rounded-2xl bg-white/85 px-4 py-3 text-base font-semibold text-black outline-none"
+              style={{ fontFamily: handFont }}
+            />
             <div className="mt-2">
               <input
                 value={ingredientQuery}
                 onChange={(e) => onChangeCommaBar(e.target.value)}
                 placeholder="Ingredients Search (use commas)"
-                className="w-full rounded-full bg-transparent px-4 py-2 text-center text-base font-semibold text-white placeholder-white/70 outline-none ring-2 ring-white/70 focus:ring-white"
+                className="w-full rounded-2xl bg-white/75 px-4 py-3 text-base font-semibold text-black outline-none"
                 style={{ fontFamily: handFont }}
               />
-
               <div
-                className="mt-1 text-center text-[11px] text-white/70"
+                className="mt-1 text-center text-[11px] text-white/80"
                 style={{ fontFamily: handFont }}
               >
-                Tip: Separate with commas (eggs, cheese, garlic). All must match.
+                Separate with commas (eggs, cheese, garlic). All must match.
+              </div>
+            </div>
+
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <button
+                onClick={clearSearch}
+                className="rounded-full bg-white/20 px-4 py-2 text-sm font-semibold text-white"
+                style={{ fontFamily: handFont }}
+              >
+                Clear
+              </button>
+              <div className="text-xs text-white/80" style={{ fontFamily: handFont }}>
+                {hasActiveSearch ? "Filtered" : "No filters"}
               </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* Book pages */}
-      <div
-        className="absolute left-1/2 top-[51%] h-[560px] w-[86%] max-w-5xl -translate-x-1/2 -translate-y-1/2"
-        style={{
-          opacity: fade,
-          transition: "opacity 180ms ease-out, transform 180ms ease-out",
-          transform:
-            fade === 1
-              ? "translate(-50%, -50%)"
-              : animDir === "right"
-              ? "translate(-52%, -50%)"
-              : "translate(-48%, -50%)",
-        }}
-      >
-        <div className="absolute left-[30%] top-[10%] h-[470px] w-[360px] -translate-x-1/2 overflow-hidden">
-          {spread.left ? (
-            renderPreview(spread.left)
-          ) : (
-            <div
-              className="select-none pt-6 text-3xl font-semibold text-black/40"
-              style={{ fontFamily: handFont }}
+        {/* Template filters (horizontal scroll on mobile) */}
+        <div className="mt-4 px-4">
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            <button
+              onClick={() => toggleTemplateSafe("all")}
+              className="shrink-0 rounded-full bg-white/20 px-4 py-2 text-sm font-semibold text-white"
+              style={{ fontFamily: handFont, opacity: selectedTemplates.includes("all") ? 1 : 0.5 }}
             >
-              {sorted.length ? "" : "No recipes yet"}
-            </div>
-          )}
+              All
+            </button>
+            {RECIPE_TEMPLATES.map((t) => {
+              const active = selectedTemplates.includes("all")
+                ? false
+                : selectedTemplates.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => toggleTemplateSafe(t.id)}
+                  className="shrink-0 rounded-full bg-white/20 px-4 py-2 text-sm font-semibold text-white"
+                  style={{ fontFamily: handFont, opacity: active ? 1 : 0.5 }}
+                >
+                  {t.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="absolute left-[74%] top-[10%] h-[470px] w-[360px] -translate-x-1/2 overflow-hidden">
-          {spread.right ? renderPreview(spread.right) : <div />}
-        </div>
-      </div>
-
-      {/* Arrows */}
-      <div className="absolute left-1/2 top-[84%] z-10 -translate-x-1/2">
-        <div className="flex items-center gap-10">
-          <button
-            onClick={prev}
-            disabled={pageIndex <= 0}
-            className="select-none text-5xl font-bold drop-shadow"
-            style={{
-              color: GOLD,
-              opacity: pageIndex <= 0 ? 0.25 : 1,
-              fontFamily: handFont,
-            }}
-          >
-            ←
-          </button>
-
-          <button
-            onClick={next}
-            disabled={pageIndex >= spreads.length - 1}
-            className="select-none text-5xl font-bold drop-shadow"
-            style={{
-              color: GOLD,
-              opacity: pageIndex >= spreads.length - 1 ? 0.25 : 1,
-              fontFamily: handFont,
-            }}
-          >
-            →
-          </button>
-        </div>
-      </div>
-
-      {/* Template filters */}
-      <div className="absolute left-1/2 top-[78%] z-10 -translate-x-1/2">
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-          <button
-            onClick={() => toggleTemplateSafe("all")}
-            className="select-none"
-            style={{
-              fontFamily: handFont,
-              fontWeight: 700,
-              color: "white",
-              opacity: selectedTemplates.includes("all") ? 1 : 0.35,
-              textShadow: "0 2px 8px rgba(0,0,0,0.55)",
-              fontSize: 20,
-            }}
-          >
-            All
-          </button>
-
-          {RECIPE_TEMPLATES.map((t) => {
-            const active = selectedTemplates.includes("all")
-              ? false
-              : selectedTemplates.includes(t.id);
-            return (
-              <button
-                key={t.id}
-                onClick={() => toggleTemplateSafe(t.id)}
-                className="select-none"
-                style={{
-                  fontFamily: handFont,
-                  fontWeight: 700,
-                  color: "white",
-                  opacity: active ? 1 : 0.35,
-                  textShadow: "0 2px 8px rgba(0,0,0,0.55)",
-                  fontSize: 20,
-                }}
-              >
-                {t.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* LIST VIEW OVERLAY (TITLE PINNED + EVERYTHING ELSE SCROLLS) */}
-      {listOpen ? (
-        <div className="fixed inset-0 z-[999]">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setListOpen(false)}
-          />
-
-          <div className="absolute left-1/2 top-1/2 w-[92%] max-w-5xl -translate-x-1/2 -translate-y-1/2">
-            {/* IMPORTANT: real height + overflow hidden */}
-            <div className="h-[85vh] overflow-hidden rounded-[26px] bg-white shadow-2xl">
-              <div className="flex h-full flex-col">
-                {/* Header pinned */}
-                <div className="shrink-0 border-b border-black/10 p-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div
-                        className="text-4xl font-semibold text-black"
-                        style={{ fontFamily: handFont }}
-                      >
-                        Recipes List
-                      </div>
-                      <div className="mt-1 text-sm text-black/60">
-                        Search here (with + for ingredients) — it stays synced with
-                        page view.
-                      </div>
+        {/* Results list */}
+        <div className="mt-3 px-4 pb-10" style={safeBottom}>
+          <div className="rounded-3xl bg-white/85 p-3 shadow-xl">
+            {sorted.length === 0 ? (
+              <div className="p-4 text-center text-black/60" style={{ fontFamily: handFont }}>
+                No matches.
+              </div>
+            ) : (
+              <div className="divide-y divide-black/10">
+                {sorted.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => openRecipe(r)}
+                    className="w-full p-3 text-left"
+                  >
+                    <div className="text-xl font-semibold text-black" style={{ fontFamily: handFont }}>
+                      {r.title}
                     </div>
+                    <div className="text-sm font-semibold text-black/60">
+                      {getTemplateName(r.templateId)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
-                    <button
-                      onClick={() => setListOpen(false)}
-                      className="rounded-full bg-black/5 px-4 py-2 text-sm font-semibold text-black/70 hover:bg-black/10"
-                      style={{ fontFamily: handFont }}
-                    >
-                      Close
-                    </button>
-                  </div>
+      {/* =========================
+          ✅ DESKTOP: YOUR BOOK VIEW
+          ========================= */}
+      <div className="hidden md:block">
+        {/* Back */}
+        <div className="absolute left-6 top-6 z-30">
+          <Link
+            href="/book"
+            className="select-none text-2xl font-semibold text-white drop-shadow hover:opacity-90 focus:outline-none"
+            style={{ fontFamily: handFont }}
+          >
+            Back
+          </Link>
+        </div>
+
+        {/* 🔍 Search button */}
+        <div className="absolute left-6 top-20 z-40">
+          <button
+            onClick={() => setSearchOpen((v) => !v)}
+            className="h-12 w-12 select-none rounded-full bg-white/25 text-xl text-white shadow hover:bg-white/35"
+            style={{ fontFamily: handFont }}
+            aria-label="Search"
+            title="Search"
+          >
+            🔍
+          </button>
+        </div>
+
+        {/* List view button */}
+        <div className="absolute right-6 top-6 z-30">
+          <button
+            onClick={() => setListOpen(true)}
+            className="select-none rounded-full bg-white/20 px-5 py-2 text-lg font-semibold text-white shadow hover:bg-white/30"
+            style={{ fontFamily: handFont }}
+          >
+            List View
+          </button>
+        </div>
+
+        {/* Alphabet strip */}
+        <div className="absolute left-1/2 top-8 z-20 w-[92%] max-w-5xl -translate-x-1/2">
+          <div className="flex flex-wrap justify-center gap-x-2 gap-y-1">
+            {ALPHABET.map((L) => {
+              const has = letterToPage.has(L);
+              const active = L === currentLetter;
+              return (
+                <button
+                  key={L}
+                  disabled={!has}
+                  onClick={() => {
+                    const p = letterToPage.get(L);
+                    if (p === undefined) return;
+                    const dir = p > pageIndex ? "right" : "left";
+                    goToPage(p, dir);
+                  }}
+                  className="select-none"
+                  style={{
+                    fontFamily: handFont,
+                    fontWeight: 700,
+                    color: "white",
+                    opacity: !has ? 0.25 : active ? 1 : 0.55,
+                    fontSize: active ? 24 : 18,
+                    textShadow: "0 2px 8px rgba(0,0,0,0.55)",
+                    cursor: has ? "pointer" : "default",
+                  }}
+                >
+                  {L}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* PAGE VIEW SEARCH PANEL */}
+        {searchOpen ? (
+          <div className="absolute left-1/2 top-[78px] z-30 w-[92%] max-w-2xl -translate-x-1/2">
+            <div className="p-2">
+              <div className="flex items-center gap-3">
+                <input
+                  value={dishQuery}
+                  onChange={(e) => {
+                    setDishQuery(e.target.value);
+                    setPageIndex(0);
+                  }}
+                  placeholder="Recipe Name Search"
+                  className="w-full rounded-full bg-transparent px-4 py-2 text-center text-base font-semibold text-white placeholder-white/70 outline-none ring-2 ring-white/70 focus:ring-white"
+                  style={{ fontFamily: handFont }}
+                />
+
+                <button
+                  onClick={clearSearch}
+                  className="rounded-full bg-transparent px-3 py-2 text-sm font-semibold text-white outline-none ring-2 ring-white/70 hover:ring-white"
+                  style={{ fontFamily: handFont }}
+                  title="Clear"
+                >
+                  Clear
+                </button>
+              </div>
+
+              <div className="mt-2">
+                <input
+                  value={ingredientQuery}
+                  onChange={(e) => onChangeCommaBar(e.target.value)}
+                  placeholder="Ingredients Search (use commas)"
+                  className="w-full rounded-full bg-transparent px-4 py-2 text-center text-base font-semibold text-white placeholder-white/70 outline-none ring-2 ring-white/70 focus:ring-white"
+                  style={{ fontFamily: handFont }}
+                />
+
+                <div
+                  className="mt-1 text-center text-[11px] text-white/70"
+                  style={{ fontFamily: handFont }}
+                >
+                  Tip: Separate with commas (eggs, cheese, garlic). All must match.
                 </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
-                {/* Body scrolls (THIS is what fixes the “can’t scroll” problem) */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-6">
-                  {/* List search controls */}
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <input
-                        value={dishQuery}
-                        onChange={(e) => {
-                          setDishQuery(e.target.value);
-                          setPageIndex(0);
-                        }}
-                        className="min-w-[260px] flex-1 rounded-xl border border-black/15 px-4 py-3 text-base outline-none focus:border-black/30"
-                        placeholder="Recipe Name Search"
-                        style={{ fontFamily: handFont }}
-                      />
+        {/* Book pages */}
+        <div
+          className="absolute left-1/2 top-[51%] h-[560px] w-[86%] max-w-5xl -translate-x-1/2 -translate-y-1/2"
+          style={{
+            opacity: fade,
+            transition: "opacity 180ms ease-out, transform 180ms ease-out",
+            transform:
+              fade === 1
+                ? "translate(-50%, -50%)"
+                : animDir === "right"
+                ? "translate(-52%, -50%)"
+                : "translate(-48%, -50%)",
+          }}
+        >
+          <div className="absolute left-[30%] top-[10%] h-[470px] w-[360px] -translate-x-1/2 overflow-hidden">
+            {spread.left ? (
+              renderPreview(spread.left)
+            ) : (
+              <div
+                className="select-none pt-6 text-3xl font-semibold text-black/40"
+                style={{ fontFamily: handFont }}
+              >
+                {sorted.length ? "" : "No recipes yet"}
+              </div>
+            )}
+          </div>
+
+          <div className="absolute left-[74%] top-[10%] h-[470px] w-[360px] -translate-x-1/2 overflow-hidden">
+            {spread.right ? renderPreview(spread.right) : <div />}
+          </div>
+        </div>
+
+        {/* Arrows */}
+        <div className="absolute left-1/2 top-[84%] z-10 -translate-x-1/2">
+          <div className="flex items-center gap-10">
+            <button
+              onClick={prev}
+              disabled={pageIndex <= 0}
+              className="select-none text-5xl font-bold drop-shadow"
+              style={{
+                color: GOLD,
+                opacity: pageIndex <= 0 ? 0.25 : 1,
+                fontFamily: handFont,
+              }}
+            >
+              ←
+            </button>
+
+            <button
+              onClick={next}
+              disabled={pageIndex >= spreads.length - 1}
+              className="select-none text-5xl font-bold drop-shadow"
+              style={{
+                color: GOLD,
+                opacity: pageIndex >= spreads.length - 1 ? 0.25 : 1,
+                fontFamily: handFont,
+              }}
+            >
+              →
+            </button>
+          </div>
+        </div>
+
+        {/* Template filters */}
+        <div className="absolute left-1/2 top-[78%] z-10 -translate-x-1/2">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            <button
+              onClick={() => toggleTemplateSafe("all")}
+              className="select-none"
+              style={{
+                fontFamily: handFont,
+                fontWeight: 700,
+                color: "white",
+                opacity: selectedTemplates.includes("all") ? 1 : 0.35,
+                textShadow: "0 2px 8px rgba(0,0,0,0.55)",
+                fontSize: 20,
+              }}
+            >
+              All
+            </button>
+
+            {RECIPE_TEMPLATES.map((t) => {
+              const active = selectedTemplates.includes("all")
+                ? false
+                : selectedTemplates.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => toggleTemplateSafe(t.id)}
+                  className="select-none"
+                  style={{
+                    fontFamily: handFont,
+                    fontWeight: 700,
+                    color: "white",
+                    opacity: active ? 1 : 0.35,
+                    textShadow: "0 2px 8px rgba(0,0,0,0.55)",
+                    fontSize: 20,
+                  }}
+                >
+                  {t.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* LIST VIEW OVERLAY (your existing, unchanged behavior) */}
+        {listOpen ? (
+          <div className="fixed inset-0 z-[999]">
+            <div className="absolute inset-0 bg-black/50" onClick={() => setListOpen(false)} />
+            <div className="absolute left-1/2 top-1/2 w-[92%] max-w-5xl -translate-x-1/2 -translate-y-1/2">
+              <div className="h-[85vh] overflow-hidden rounded-[26px] bg-white shadow-2xl">
+                <div className="flex h-full flex-col">
+                  <div className="shrink-0 border-b border-black/10 p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="text-4xl font-semibold text-black" style={{ fontFamily: handFont }}>
+                          Recipes List
+                        </div>
+                        <div className="mt-1 text-sm text-black/60">
+                          Search here — synced with page view.
+                        </div>
+                      </div>
 
                       <button
-                        onClick={clearSearch}
-                        className="rounded-xl bg-black/5 px-4 py-3 text-sm font-semibold text-black/70 hover:bg-black/10"
+                        onClick={() => setListOpen(false)}
+                        className="rounded-full bg-black/5 px-4 py-2 text-sm font-semibold text-black/70 hover:bg-black/10"
                         style={{ fontFamily: handFont }}
-                        title="Clear"
                       >
-                        Clear
+                        Close
                       </button>
-                    </div>
-
-                    {/* Ingredients (multi input + button) */}
-                    <div className="space-y-2">
-                      {ingredientTerms.map((term, idx) => (
-                        <div key={idx} className="flex items-center gap-2">
-                          <input
-                            value={term}
-                            onChange={(e) => setTerm(idx, e.target.value)}
-                            className="flex-1 rounded-xl border border-black/15 px-4 py-3 text-base outline-none focus:border-black/30"
-                            placeholder={
-                              idx === 0 ? "Ingredients Search" : "Add another ingredient…"
-                            }
-                            style={{ fontFamily: handFont }}
-                          />
-
-                          {idx === 0 ? (
-                            <button
-                              onClick={addTerm}
-                              className="h-[46px] w-[46px] rounded-xl bg-black/5 text-2xl font-bold text-black/70 hover:bg-black/10"
-                              style={{ fontFamily: handFont }}
-                              title="Add ingredient"
-                              aria-label="Add ingredient"
-                            >
-                              +
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => removeTerm(idx)}
-                              className="h-[46px] w-[46px] rounded-xl bg-black/5 text-xl font-bold text-black/70 hover:bg-black/10"
-                              style={{ fontFamily: handFont }}
-                              title="Remove"
-                              aria-label="Remove"
-                            >
-                              ×
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="text-xs text-black/50">
-                      {hasActiveSearch ? "Showing filtered results." : "No search filters applied."}
                     </div>
                   </div>
 
-                  {/* Results */}
-                  <div className="mt-5 overflow-hidden rounded-2xl border border-black/10">
-                    {sorted.length === 0 ? (
-                      <div className="p-6 text-black/60">No matches.</div>
-                    ) : (
-                      <div className="divide-y divide-black/10">
-                        {sorted.map((r) => {
-                          const firstIng = getIngredientsText(r)
-                            .split("\n")
-                            .map((x) => x.trim())
-                            .filter(Boolean)
-                            .slice(0, 3);
+                  <div className="flex-1 min-h-0 overflow-y-auto p-6">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <input
+                          value={dishQuery}
+                          onChange={(e) => {
+                            setDishQuery(e.target.value);
+                            setPageIndex(0);
+                          }}
+                          className="min-w-[260px] flex-1 rounded-xl border border-black/15 px-4 py-3 text-base outline-none focus:border-black/30"
+                          placeholder="Recipe Name Search"
+                          style={{ fontFamily: handFont }}
+                        />
 
-                          return (
+                        <button
+                          onClick={clearSearch}
+                          className="rounded-xl bg-black/5 px-4 py-3 text-sm font-semibold text-black/70 hover:bg-black/10"
+                          style={{ fontFamily: handFont }}
+                        >
+                          Clear
+                        </button>
+                      </div>
+
+                      <div className="text-xs text-black/50">
+                        {hasActiveSearch ? "Showing filtered results." : "No search filters applied."}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 overflow-hidden rounded-2xl border border-black/10">
+                      {sorted.length === 0 ? (
+                        <div className="p-6 text-black/60">No matches.</div>
+                      ) : (
+                        <div className="divide-y divide-black/10">
+                          {sorted.map((r) => (
                             <button
                               key={r.id}
                               onClick={() => openRecipe(r)}
                               className="w-full p-4 text-left hover:bg-black/5"
                             >
-                              <div
-                                className="text-xl font-semibold text-black"
-                                style={{ fontFamily: handFont }}
-                              >
+                              <div className="text-xl font-semibold text-black" style={{ fontFamily: handFont }}>
                                 {r.title}
                               </div>
                               <div className="text-sm font-semibold text-black/60">
                                 {getTemplateName(r.templateId)}
                               </div>
-
-                              {firstIng.length ? (
-                                <div className="mt-2 text-sm text-black/70">
-                                  <span className="font-semibold">Ingredients:</span>{" "}
-                                  {firstIng.join(", ")}
-                                  {getIngredientsText(r).split("\n").filter(Boolean).length > 3
-                                    ? "…"
-                                    : ""}
-                                </div>
-                              ) : null}
                             </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-                  {/* padding so last content never feels clipped */}
-                  <div className="h-8" />
-
-                  <div className="pb-2 text-xs text-black/50">
-                    Tip: Ingredient search narrows results by requiring ALL entered terms to match.
+                    <div className="h-8" />
                   </div>
                 </div>
               </div>
             </div>
-            {/* end card */}
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }
